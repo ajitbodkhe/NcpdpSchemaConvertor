@@ -1,6 +1,6 @@
 # NCPDP SCRIPT converter
 
-Converts an NCPDP SCRIPT NewRx message from 2017071 to 2023011. The engine is generic: every
+Converts an NCPDP SCRIPT NewRx message between 2017071 and 2023011, in both directions. The engine is generic: every
 element change comes from the JSON files in `mappings/`, and every output is checked against the
 target schema in `schemas/` before it is returned. The schemas are dummies (see
 `docs/schema-differences.md`).
@@ -71,11 +71,16 @@ Mapping files live under `mappings/{source}-to-{target}/`:
   transaction. Paths are relative to the transaction element (for example `Body/NewRx`).
 - `segments/{name}.json` holds rules relative to the element where a transaction mounts it.
 
-A rule renames one element; its `path` is a child-step path with no namespace prefix:
+A rule's `path` is a child-step path with no namespace prefix. There are two operations:
 
 ```json
 { "op": "rename", "path": "HumanPatient/Gender", "to": "SexAtBirth" }
+{ "op": "drop", "path": "HumanPatient/GenderIdentity", "note": "2017071 has no gender identity element." }
 ```
+
+`rename` changes the element's name and keeps everything else. `drop` removes the element and its
+subtree and adds one `ElementDropped` warning with the element's path in the input; `note` is
+optional and is added to the warning message.
 
 Elements without a rule pass through unchanged. Two rules on the same element, unknown fields or a
 missing mounted segment make the conversion fail with `ConfigInvalid`. Changed files are picked up

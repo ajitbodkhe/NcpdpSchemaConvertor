@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DUMMY NewRx sample (SCRIPT 2023011 shape). All people, IDs and numbers are fictitious. -->
+<Message xmlns="http://www.ncpdp.org/schema/SCRIPT"
+         DatatypesVersion="2023011" TransportVersion="2023011" TransactionDomain="SCRIPT"
+         TransactionVersion="2023011" StructuresVersion="2023011" ECLVersion="2023011">
+  <Header>
+    <To Qualifier="P">1234567</To>
+    <From Qualifier="C">9876543</From>
+    <MessageID>MSG-2017-0001</MessageID>
+    <SentTime>2026-12-19T10:15:00Z</SentTime>
+    <SenderSoftware>
+      <SenderSoftwareDeveloper>Example EHR Inc</SenderSoftwareDeveloper>
+      <SenderSoftwareProduct>ExampleRx</SenderSoftwareProduct>
+      <SenderSoftwareVersionRelease>1.0</SenderSoftwareVersionRelease>
+    </SenderSoftware>
+    <PrescriberOrderNumber>ORD-0001</PrescriberOrderNumber>
+  </Header>
+  <Body>
+    <NewRx>
+      <Patient>
+        <HumanPatient>
+          <Name>
+            <LastName>Testpatient</LastName>
+            <FirstName>Jane</FirstName>
+          </Name>
+          <SexAtBirth>F</SexAtBirth>
+          <DateOfBirth><Date>1980-04-12</Date></DateOfBirth>
+          <Address>
+            <AddressLine1>100 Sample St</AddressLine1>
+            <City>Springfield</City>
+            <StateProvince>IL</StateProvince>
+            <PostalCode>62701</PostalCode>
+            <CountryCode>US</CountryCode>
+          </Address>
+        </HumanPatient>
+      </Patient>
+      <Pharmacy>
+        <Identification>
+          <NCPDPID>1234567</NCPDPID>
+          <NPI>1111111111</NPI>
+        </Identification>
+        <BusinessName>Example Community Pharmacy</BusinessName>
+        <Address>
+          <AddressLine1>200 Main St</AddressLine1>
+          <City>Springfield</City>
+          <StateProvince>IL</StateProvince>
+          <PostalCode>62701</PostalCode>
+          <CountryCode>US</CountryCode>
+        </Address>
+        <CommunicationNumbers>
+          <PrimaryTelephone><Number>5555550100</Number></PrimaryTelephone>
+        </CommunicationNumbers>
+      </Pharmacy>
+      <Prescriber>
+        <NonVeterinarian>
+          <Identification>
+            <NPI>2222222222</NPI>
+            <DEANumber>AB1234563</DEANumber>
+          </Identification>
+          <Name>
+            <LastName>Doctor</LastName>
+            <FirstName>Sam</FirstName>
+          </Name>
+          <Address>
+            <AddressLine1>300 Clinic Rd</AddressLine1>
+            <City>Springfield</City>
+            <StateProvince>IL</StateProvince>
+            <PostalCode>62702</PostalCode>
+            <CountryCode>US</CountryCode>
+          </Address>
+          <CommunicationNumbers>
+            <PrimaryTelephone><Number>5555550200</Number></PrimaryTelephone>
+          </CommunicationNumbers>
+        </NonVeterinarian>
+      </Prescriber>
+      <MedicationPrescribed>
+        <DrugDescription>Hydrocodone Bitartrate and Acetaminophen 5 mg/325 mg Oral Tablet</DrugDescription>
+        <DrugCoded>
+          <ProductCode>
+            <Code>00000000001</Code>
+            <Qualifier>ND</Qualifier>
+          </ProductCode>
+          <ControlledSubstanceSchedule><Code>C48675</Code></ControlledSubstanceSchedule>
+        </DrugCoded>
+        <Quantity>
+          <Value>20</Value>
+          <CodeListQualifier>38</CodeListQualifier>
+          <QuantityUnitOfMeasure><Code>C48542</Code></QuantityUnitOfMeasure>
+        </Quantity>
+        <DaysSupply>5</DaysSupply>
+        <WrittenDate><Date>2026-12-19</Date></WrittenDate>
+        <Substitutions>0</Substitutions>
+        <NumberOfRefills>0</NumberOfRefills>
+        <Note>Dummy note for testing.</Note>
+        <Sig>
+          <SigText>Take 1 tablet by mouth every 6 hours as needed for pain</SigText>
+        </Sig>
+      </MedicationPrescribed>
+    </NewRx>
+  </Body>
+</Message>

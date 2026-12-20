@@ -38,8 +38,10 @@ public sealed partial class MappingLoader
     private const string TransactionsFolder = "transactions";
     private const string JsonExtension = ".json";
 
-    /// <summary>Operations this release understands. <c>drop</c> arrives with story 2 (AD-4).</summary>
-    private const string RenameOp = "rename";
+    /// <summary>The closed rule vocabulary of this release (AD-4).</summary>
+    public const string RenameOp = "rename";
+
+    public const string DropOp = "drop";
 
     private readonly string _root;
     private readonly IMappingCache _cache;
@@ -202,7 +204,9 @@ public sealed partial class MappingLoader
             throw Invalid(file, ruleRef, "A rule must not be null.");
         }
 
-        if (!string.Equals(rule.Op, RenameOp, StringComparison.Ordinal))
+        var isRename = string.Equals(rule.Op, RenameOp, StringComparison.Ordinal);
+        var isDrop = string.Equals(rule.Op, DropOp, StringComparison.Ordinal);
+        if (!isRename && !isDrop)
         {
             throw Invalid(file, ruleRef, $"Unsupported op '{rule.Op}'.");
         }
@@ -212,17 +216,25 @@ public sealed partial class MappingLoader
             throw Invalid(file, ruleRef, $"Path '{rule.Path}' is not a child-step path.");
         }
 
-        if (rule.To is null || !NamePattern().IsMatch(rule.To))
+        if (isRename && (rule.To is null || !NamePattern().IsMatch(rule.To)))
         {
             throw Invalid(file, ruleRef, "A rename rule needs 'to' set to an element name.");
         }
 
-        if (rule.Note is not null)
+        if (isDrop && rule.To is not null)
+        {
+            throw Invalid(file, ruleRef, "'to' is allowed on rename rules only.");
+        }
+
+        if (isRename && rule.Note is not null)
         {
             throw Invalid(file, ruleRef, "'note' is allowed on drop rules only.");
         }
 
-        return new ResolvedRule(rule.Op, [.. prefix, .. rule.Path.Split('/')], rule.To, Relative(file), ruleRef);
+        return new ResolvedRule(rule.Op, [.. prefix, .. rule.Path.Split('/')], rule.To, Relative(file), ruleRef)
+        {
+            Note = rule.Note,
+        };
     }
 
     private T Read<T>(string path)

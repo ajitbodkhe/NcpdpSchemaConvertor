@@ -40,6 +40,13 @@ public class FixtureTests
                 Assert.Empty(result.Reasons);
                 Assert.NotNull(result.Xml);
                 Assert.Empty(SchemaErrors(result.Xml!, spec.TargetVersion!));
+                // INV-4: exactly one ElementDropped warning per dropped element, by input path.
+                // A case without warningPaths expects no warnings.
+                Assert.Equal(
+                    (spec.WarningPaths ?? []).Order(StringComparer.Ordinal),
+                    result.Warnings.Select(w => w.Path).Order(StringComparer.Ordinal));
+                Assert.All(result.Warnings, w => Assert.Equal("ElementDropped", w.Code));
+
                 break;
 
             case "cannotConvert":
@@ -81,5 +88,5 @@ public class FixtureTests
     private static string Describe(ConversionResult result) =>
         $"{result.Outcome}: {string.Join("; ", result.Reasons.Select(r => $"{r.Code} {r.Message}"))}";
 
-    private sealed record CaseSpec(string? TargetVersion, string Outcome, List<string>? ReasonCodes);
+    private sealed record CaseSpec(string? TargetVersion, string Outcome, List<string>? ReasonCodes, List<string>? WarningPaths);
 }

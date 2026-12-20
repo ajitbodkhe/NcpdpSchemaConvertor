@@ -1,0 +1,11 @@
+{
+  "transaction": "NewRx",
+  "mounts": [
+    { "segment": "patient",    "at": "Patient" },
+    { "segment": "pharmacy",   "at": "Pharmacy" },
+    { "segment": "prescriber", "at": "Prescriber" }
+  ],
+  "rules": [
+    { "op": "rename", "path": "MedicationPrescribed/DrugCoded/ControlledSubstanceSchedule", "to": "DEASchedule" }
+  ]
+}

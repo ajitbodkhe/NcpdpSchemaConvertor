@@ -1,0 +1,7 @@
+{
+  "segment": "Patient",
+  "rules": [
+    { "op": "rename", "path": "HumanPatient/SexAtBirth", "to": "Gender" },
+    { "op": "drop", "path": "HumanPatient/GenderIdentity", "note": "2017071 has no gender identity element." }
+  ]
+}

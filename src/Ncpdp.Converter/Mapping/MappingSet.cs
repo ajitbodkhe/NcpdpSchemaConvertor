@@ -9,6 +9,9 @@ public sealed record ResolvedRule(
     string Rule)
 {
     public string RelativePath => string.Join('/', Steps);
+
+    /// <summary>Optional note of a drop rule, added to its warning.</summary>
+    public string? Note { get; init; }
 }
 
 /// <summary>

@@ -153,17 +153,108 @@ public class ConverterTests
     [Fact]
     public void Direction_without_mapping_returns_NoMapping()
     {
-        // 2023011 -> 2017071 mappings arrive with story 2.
+        var root = TestPaths.CopyRoot();
+        try
+        {
+            File.Delete(Path.Combine(root, "mappings", "2023011-to-2017071", "transactions", "newrx.json"));
+            var input = File.ReadAllText(TestPaths.Sample("2023011", "newrx-sample.xml"));
+
+            var result = new MessageConverter(root).Convert(input);
+
+            Assert.Equal(Outcome.CannotConvert, result.Outcome);
+            Assert.Equal("2017071", result.TargetVersion);
+            var reason = Assert.Single(result.Reasons);
+            Assert.Equal(ReasonCode.NoMapping, reason.Code);
+            Assert.Contains("NewRx", reason.Message);
+            Assert.Contains("2023011-to-2017071", reason.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void Back_conversion_renames_and_reports_the_dropped_GenderIdentity()
+    {
+        var input = File.ReadAllText(TestPaths.Sample("2023011", "newrx-with-gender-identity.xml"));
+
+        var result = Converter.Convert(input, "2017071");
+
+        Assert.Equal(Outcome.Converted, result.Outcome);
+        Assert.Empty(FixtureTests.SchemaErrors(result.Xml!, "2017071"));
+        var warning = Assert.Single(result.Warnings);
+        Assert.Equal("ElementDropped", warning.Code);
+        Assert.Equal("/Message/Body/NewRx/Patient/HumanPatient/GenderIdentity", warning.Path);
+        Assert.Contains("GenderIdentity", warning.Message);
+
+        var root = XDocument.Parse(result.Xml!).Root!;
+        foreach (var name in VersionAttributes)
+        {
+            Assert.Equal("2017071", root.Attribute(name)?.Value);
+        }
+
+        var patient = root.Descendants(Script + "HumanPatient").Single();
+        Assert.Equal("F", patient.Element(Script + "Gender")?.Value);
+        Assert.Null(patient.Element(Script + "SexAtBirth"));
+        Assert.Null(patient.Element(Script + "GenderIdentity"));
+        var drug = root.Descendants(Script + "DrugCoded").Single();
+        Assert.Equal("C48675", drug.Element(Script + "DEASchedule")?.Element(Script + "Code")?.Value);
+        Assert.Null(drug.Element(Script + "ControlledSubstanceSchedule"));
+    }
+
+    [Fact]
+    public void Back_conversion_of_the_2023011_sample_matches_the_2017071_sample()
+    {
         var input = File.ReadAllText(TestPaths.Sample("2023011", "newrx-sample.xml"));
 
-        var result = Converter.Convert(input);
+        var result = Converter.Convert(input, "2017071");
 
-        Assert.Equal(Outcome.CannotConvert, result.Outcome);
-        Assert.Equal("2017071", result.TargetVersion);
-        var reason = Assert.Single(result.Reasons);
-        Assert.Equal(ReasonCode.NoMapping, reason.Code);
-        Assert.Contains("NewRx", reason.Message);
-        Assert.Contains("2023011-to-2017071", reason.Message);
+        Assert.Equal(Outcome.Converted, result.Outcome);
+        Assert.Empty(result.Warnings);
+        var expected = XDocument.Load(TestPaths.Sample("2017071", "newrx-sample.xml"));
+        var actual = XDocument.Parse(result.Xml!);
+        Assert.True(XNode.DeepEquals(Normalize(expected.Root!), Normalize(actual.Root!)), "Output differs from the 2017071 sample.");
+    }
+
+    [Fact]
+    public void D4_drops_prescriber_elements_only()
+    {
+        var input = File.ReadAllText(Path.Combine(TestPaths.Fixtures, "forward-d4-prescriber-drops", "input.xml"));
+
+        var result = Converter.Convert(input, "2023011");
+
+        Assert.Equal(Outcome.Converted, result.Outcome);
+        Assert.Equal(2, result.Warnings.Count);
+        var root = XDocument.Parse(result.Xml!).Root!;
+        var prescriber = root.Descendants(Script + "NonVeterinarian").Single();
+        Assert.Empty(prescriber.Descendants(Script + "NCPDPID"));
+        Assert.Null(prescriber.Element(Script + "BusinessName"));
+        var pharmacy = root.Descendants(Script + "Pharmacy").Single();
+        Assert.Equal("1234567", pharmacy.Descendants(Script + "NCPDPID").Single().Value);
+        Assert.Equal("Example Community Pharmacy", pharmacy.Element(Script + "BusinessName")?.Value);
+    }
+
+    [Theory]
+    [InlineData("{ \"op\": \"drop\", \"path\": \"HumanPatient/Gender\", \"to\": \"X\" }")]
+    [InlineData("{ \"op\": \"rename\", \"path\": \"HumanPatient/Gender\", \"to\": \"SexAtBirth\", \"note\": \"n\" }")]
+    public void Drop_and_rename_fields_are_checked(string rule)
+    {
+        var root = TestPaths.CopyRoot();
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(root, "mappings", "2017071-to-2023011", "segments", "patient.json"),
+                $"{{ \"segment\": \"Patient\", \"rules\": [ {rule} ] }}");
+
+            var result = new MessageConverter(root).Convert(Sample2017, "2023011");
+
+            Assert.Equal(ReasonCode.ConfigInvalid, Assert.Single(result.Reasons).Code);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Theory]

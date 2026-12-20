@@ -96,13 +96,44 @@ public sealed class MessageConverter : IMessageConverter
             .Select(rule => (Rule: rule, Elements: ResolveSteps(transactionElement, ns, rule.Steps)))
             .ToList();
 
+        // Warning paths are taken from the input tree, before anything changes.
+        var warnings = new List<Warning>();
+        var drops = new List<XElement>();
         foreach (var (rule, elements) in resolved)
         {
+            if (rule.Op != MappingLoader.DropOp)
+            {
+                continue;
+            }
+
+            foreach (var element in elements)
+            {
+                var path = AbsolutePath(element);
+                var message = $"{element.Name.LocalName} dropped: no {target} equivalent ({rule.File} {rule.Rule})"
+                              + (string.IsNullOrWhiteSpace(rule.Note) ? "." : $". {rule.Note}");
+                warnings.Add(new Warning(ElementDroppedCode, path, message));
+                drops.Add(element);
+            }
+        }
+
+        foreach (var (rule, elements) in resolved)
+        {
+            if (rule.Op != MappingLoader.RenameOp)
+            {
+                continue;
+            }
+
             foreach (var element in elements)
             {
                 // rename: keep namespace, position, attributes, children and value (AD-4).
                 element.Name = element.Name.Namespace + rule.To!;
             }
+        }
+
+        // drop: remove the element and its subtree (AD-4); each one was reported above (INV-4).
+        foreach (var element in drops)
+        {
+            element.Remove();
         }
 
         // D1: rewrite each version attribute to the target version.
@@ -124,8 +155,13 @@ public sealed class MessageConverter : IMessageConverter
             return Fail(source, target, transaction, [.. errors]);
         }
 
-        return new ConversionResult(Outcome.Converted, source, target, transaction, output, [], []);
+        return new ConversionResult(Outcome.Converted, source, target, transaction, output, warnings, []);
     }
+
+    private const string ElementDroppedCode = "ElementDropped";
+
+    private static string AbsolutePath(XElement element) =>
+        "/" + string.Join('/', element.AncestorsAndSelf().Reverse().Select(e => e.Name.LocalName));
 
     public DetectResult Detect(string xml)
     {

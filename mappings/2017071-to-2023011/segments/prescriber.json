@@ -1,4 +1,7 @@
 {
   "segment": "Prescriber",
-  "rules": []
+  "rules": [
+    { "op": "drop", "path": "NonVeterinarian/Identification/NCPDPID", "note": "2023011 identifies the prescriber by NPI only." },
+    { "op": "drop", "path": "NonVeterinarian/BusinessName", "note": "2023011 does not allow a prescriber business name." }
+  ]
 }
