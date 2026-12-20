@@ -6,7 +6,7 @@
   <Header>
     <To Qualifier="P">1234567</To>
     <From Qualifier="C">9876543</From>
-    <MessageID>MSG-2023-0001</MessageID>
+    <MessageID>MSG-2017-0001</MessageID>
     <SentTime>2026-12-19T10:15:00Z</SentTime>
     <SenderSoftware>
       <SenderSoftwareDeveloper>Example EHR Inc</SenderSoftwareDeveloper>
@@ -24,7 +24,6 @@
             <FirstName>Jane</FirstName>
           </Name>
           <SexAtBirth>F</SexAtBirth>
-          <GenderIdentity>Female</GenderIdentity>
           <DateOfBirth><Date>1980-04-12</Date></DateOfBirth>
           <Address>
             <AddressLine1>100 Sample St</AddressLine1>

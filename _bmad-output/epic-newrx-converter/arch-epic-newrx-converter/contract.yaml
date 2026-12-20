@@ -1,0 +1,237 @@
+openapi: 3.1.0
+info:
+  title: NewRx Converter local API
+  version: 0.1.0
+  description: >
+    Local Azure Functions API for the SCRIPT converter (epic-newrx-converter).
+    Canonical contract for arch-epic-newrx-converter.md, story seam contract 3.
+servers:
+  - url: http://localhost:7071/api
+paths:
+  /convert:
+    post:
+      summary: Convert a message to a target version (REQ-15)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConvertRequest' }
+      responses:
+        '200':
+          description: Converted or Can not convert (AD-10)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversionResult' }
+        '400':
+          description: xml missing or empty
+  /detect:
+    post:
+      summary: Detect source version and transaction (REQ-17)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [xml]
+              properties:
+                xml: { type: string }
+      responses:
+        '200':
+          description: Detection result; reasons is empty on success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reasons]
+                properties:
+                  sourceVersion: { type: [string, 'null'] }
+                  transaction: { type: [string, 'null'] }
+                  reasons:
+                    type: array
+                    items: { $ref: '#/components/schemas/Reason' }
+  /versions:
+    get:
+      summary: Supported versions, from envelope.json
+      responses:
+        '200':
+          description: Version list
+          content:
+            application/json:
+              schema: { type: array, items: { type: string }, examples: [["2017071", "2023011"]] }
+  /samples:
+    get:
+      summary: Sample messages in samples/ (REQ-22)
+      responses:
+        '200':
+          description: Sample list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, version, fileName]
+                  properties:
+                    id: { type: string, examples: ['2017071/newrx-sample'] }
+                    version: { type: string }
+                    fileName: { type: string }
+  /samples/{id}:
+    get:
+      summary: One sample message
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Sample XML
+          content:
+            application/xml:
+              schema: { type: string }
+        '404': { description: Unknown sample id }
+  /mappings:
+    get:
+      summary: Mapping files for every direction (REQ-18)
+      responses:
+        '200':
+          description: Mapping file list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MappingFileInfo' }
+  /mappings/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: An id from GET /mappings, e.g. 2017071-to-2023011/segments/patient (AD-11)
+        schema: { type: string }
+    get:
+      summary: One mapping file
+      responses:
+        '200':
+          description: Mapping file JSON
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/SegmentFile' }
+                  - { $ref: '#/components/schemas/TransactionFile' }
+        '404': { description: Id not in GET /mappings }
+    put:
+      summary: Save one mapping file (REQ-19, REQ-20)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { $ref: '#/components/schemas/SegmentFile' }
+                - { $ref: '#/components/schemas/TransactionFile' }
+      responses:
+        '204': { description: Saved; the next conversion uses it (REQ-21) }
+        '404': { description: Id not in GET /mappings }
+        '422':
+          description: Edit refused; the file keeps its last valid content
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reasons]
+                properties:
+                  reasons:
+                    type: array
+                    items: { $ref: '#/components/schemas/Reason' }
+components:
+  schemas:
+    ConvertRequest:
+      type: object
+      required: [xml]
+      properties:
+        xml: { type: string, minLength: 1 }
+        targetVersion:
+          type: string
+          description: Optional. When omitted, the other supported version (AD-2).
+          examples: ['2023011']
+    ConversionResult:
+      type: object
+      required: [outcome, targetVersion, warnings, reasons]
+      properties:
+        outcome: { type: string, enum: [converted, cannotConvert] }
+        sourceVersion: { type: [string, 'null'] }
+        targetVersion: { type: string }
+        transaction: { type: [string, 'null'], examples: ['NewRx'] }
+        xml:
+          type: [string, 'null']
+          description: >
+            converted - the converted message. cannotConvert - an NCPDP SCRIPT Error message
+            (Body/Error with ErrorCode 900, DescriptionCode, ErrorDescription; AD-14);
+            null when the source version is unknown.
+        warnings:
+          type: array
+          description: Empty when outcome is cannotConvert
+          items: { $ref: '#/components/schemas/Warning' }
+        reasons:
+          type: array
+          description: Empty when outcome is converted
+          items: { $ref: '#/components/schemas/Reason' }
+    Warning:
+      type: object
+      required: [code, path, message]
+      properties:
+        code: { type: string, enum: [ElementDropped] }
+        path: { type: string, examples: ['/Message/Body/NewRx/Patient/HumanPatient/GenderIdentity'] }
+        message: { type: string, examples: ['GenderIdentity dropped: no 2017071 equivalent'] }
+    Reason:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [MalformedXml, UnsupportedVersion, InconsistentVersion, InputSchemaInvalid, NoMapping, ConfigInvalid, OutputSchemaInvalid]
+        message: { type: string }
+        line: { type: [integer, 'null'] }
+        column: { type: [integer, 'null'] }
+        path: { type: [string, 'null'] }
+        file: { type: [string, 'null'] }
+        rule: { type: [string, 'null'] }
+    MappingFileInfo:
+      type: object
+      required: [id, direction, kind, name]
+      properties:
+        id: { type: string }
+        direction: { type: string, examples: ['2017071-to-2023011'] }
+        kind: { type: string, enum: [segment, transaction] }
+        name: { type: string, examples: ['patient'] }
+    Rule:
+      type: object
+      required: [op, path]
+      additionalProperties: false
+      properties:
+        op: { type: string, enum: [rename, drop] }
+        path: { type: string, pattern: '^[A-Za-z_][\w.-]*(/[A-Za-z_][\w.-]*)*$' }
+        to: { type: string, description: Required when op is rename }
+        note: { type: string, description: Optional, drop only }
+    SegmentFile:
+      type: object
+      required: [segment, rules]
+      additionalProperties: false
+      properties:
+        segment: { type: string }
+        rules: { type: array, items: { $ref: '#/components/schemas/Rule' } }
+    TransactionFile:
+      type: object
+      required: [transaction, mounts, rules]
+      additionalProperties: false
+      properties:
+        transaction: { type: string }
+        mounts:
+          type: array
+          items:
+            type: object
+            required: [segment, at]
+            additionalProperties: false
+            properties:
+              segment: { type: string }
+              at: { type: string }
+        rules: { type: array, items: { $ref: '#/components/schemas/Rule' } }

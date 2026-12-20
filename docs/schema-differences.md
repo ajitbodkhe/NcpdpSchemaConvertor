@@ -19,6 +19,7 @@
 
 - `schemas/2017071/newrx.xsd`, `schemas/2023011/newrx.xsd`: dummy schemas
 - `samples/2017071/newrx-sample.xml`, `samples/2023011/newrx-sample.xml`: the same fictitious prescription in each version (the 2023 file is the expected converter output)
+- `samples/2023011/newrx-with-gender-identity.xml`: the 2023 prescription with `GenderIdentity`, to exercise the drop warning when converting back to 2017071
 
 Validate with:
 
