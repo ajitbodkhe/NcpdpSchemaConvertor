@@ -1,0 +1,6 @@
+{
+  "segment": "Patient",
+  "rules": [
+    { "op": "rename", "path": "HumanPatient/Gender", "to": "SexAtBirth" }
+  ]
+}

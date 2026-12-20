@@ -1,0 +1,17 @@
+{
+  "supportedVersions": ["2017071", "2023011"],
+  "versionAttributes": ["DatatypesVersion", "TransportVersion", "TransactionVersion", "StructuresVersion", "ECLVersion"],
+  "bodyElement": "Body",
+  "headerElement": "Header",
+  "swapOnReply": ["To", "From"],
+  "errorCode": "900",
+  "errorCodes": {
+    "MalformedXml":        "3000",
+    "UnsupportedVersion":  "3000",
+    "InconsistentVersion": "3000",
+    "InputSchemaInvalid":  "3000",
+    "NoMapping":           "3000",
+    "ConfigInvalid":       "3000",
+    "OutputSchemaInvalid": "3000"
+  }
+}
