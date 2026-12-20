@@ -18,16 +18,16 @@ A configuration-driven C# library converts a SCRIPT NewRx message between 201707
 
 ## Outcome
 
-An integration developer gets a schema-valid NewRx in the other SCRIPT version, or an actionable "Can not convert", from configuration alone (OKR-1 Good, OKR-2 Passable).
+An integration developer gets a schema-valid NewRx in the other SCRIPT version, or an actionable "Can not convert", from configuration alone (OKR-1 Good, OKR-2 Good).
 
 ## OKRs
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | OKR-1 | Correct conversion | None (no code yet) | The 2017071 and 2023011 NewRx samples convert into each other exactly | Plus one test message per rule D1–D5 and per failure path passes | Licensed NCPDP schemas swapped in; all tests still pass | Automated test run (`dotnet test`, locally and in CI) | S1, S2, S3 |
-| OKR-2 | Generic engine | None (no code yet) | NewRx converts with zero NewRx-specific code | A second transaction converts by adding only schemas and configuration | New transactions are added through the web app alone | Automated test run + code review | S1 |
+| OKR-2 | Generic engine | None (no code yet) | NewRx converts with zero NewRx-specific code | A second transaction converts by adding only schemas and configuration | New transactions are added through the web app alone | Automated test run + code review | S1, S5 |
 
-Target band: **Good** for OKR-1, **Passable** for OKR-2.
+Target band: **Good** for OKR-1, **Good** for OKR-2.
 
 ## Invariants
 
@@ -60,6 +60,7 @@ Target band: **Good** for OKR-1, **Passable** for OKR-2.
 *Test bench (web app)*
 - **REQ-16 — Convert in browser:** WHEN the user selects Convert, the test bench shall show the converted XML and warnings, or Can not convert and reasons.
 - **REQ-17 — Show source version:** WHEN the user pastes a message, the test bench shall show the detected source version.
+- **REQ-26 — Show transaction:** WHEN the user pastes a message, the test bench shall show the detected transaction.
 - **REQ-18 — View mappings:** The mapping editor shall show the rules of each shared segment and transaction for each direction.
 - **REQ-19 — Safe save:** IF an edited mapping is invalid, THEN the mapping editor shall refuse the save and show the reason.
 - **REQ-20 — Save to file:** WHEN the user saves a valid edit, the mapping editor shall write it to the configuration file in the repository.
@@ -69,20 +70,23 @@ Target band: **Good** for OKR-1, **Passable** for OKR-2.
 *Measurement*
 - **REQ-23 (OKR-1) — Conversion tests:** The test suite shall report pass or fail for each sample message, each rule D1–D5, and each failure path.
 - **REQ-24 (OKR-2) — Config-only proof:** The test suite shall fail when the engine code contains a rule specific to one transaction.
+- **REQ-25 (OKR-2) — Second transaction:** WHEN a transaction's schemas and mapping files are added, the converter shall convert that transaction with no code change.
 
 ## Story Coverage Matrix
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
-| **S1** | Convert a NewRx forward, end to end: 2017071 sample in the test bench → valid 2023011 XML from the local API, engine driven by composite configuration only | REQ-01, REQ-02, REQ-09 (forward), REQ-10, REQ-11, REQ-13, REQ-14, REQ-15, REQ-16, REQ-17, REQ-22, REQ-24 | INV-1, INV-2, INV-3 | OKR-1, OKR-2 |
+| **S1** | Convert a NewRx forward, end to end: 2017071 sample in the test bench → valid 2023011 XML from the local API, engine driven by composite configuration only | REQ-01, REQ-02, REQ-09 (forward), REQ-10, REQ-11, REQ-13, REQ-14, REQ-15, REQ-16, REQ-17, REQ-22, REQ-24, REQ-26 | INV-1, INV-2, INV-3 | OKR-1, OKR-2 |
 | **S2** | Convert back and see what was lost: 2023011 → 2017071 with a warning per dropped element | REQ-09 (back), REQ-12 | INV-1, INV-2, INV-3, INV-4 | OKR-1 |
 | **S3** | Know why a message cannot convert: every failure path returns Can not convert with actionable reasons; the suite covers each rule and failure path | REQ-03, REQ-04, REQ-05, REQ-06, REQ-07, REQ-08, REQ-23 | INV-1, INV-2, INV-3 | OKR-1 |
+| **S5** | Add a transaction with files only: a test-only transaction converts both ways once its schemas and mapping files are added, reusing the shared segments | REQ-25 | INV-1, INV-2, INV-3 | OKR-2 |
 | **S4** | Edit a shared mapping rule: view and edit rules in the web app; valid edits save to the repository and apply on the next conversion | REQ-18, REQ-19, REQ-20, REQ-21 | INV-1, INV-2, INV-3 | — |
 
 ## Done when
 
 - `dotnet test` reports a passing fixture for each sample message, each rule D1–D5, and each failure path, locally and in CI (OKR-1 Good, REQ-23).
 - The config-only test passes on the engine and fails when a schema element name is planted as a string literal in `src/Ncpdp.Converter` (OKR-2 Passable, REQ-24, INV-2).
+- A test adds a test-only transaction's schemas and mapping files to a copy of the configuration and converts it both ways, with no code change (OKR-2 Good, REQ-25).
 - In the local test bench, the 2017071 sample converts to schema-valid 2023011 XML, and `samples/2023011/newrx-with-gender-identity.xml` converts back with exactly one `GenderIdentity` drop warning (UJ-1, UJ-2, INV-1, INV-4).
 - A `POST /api/convert` sent with curl returns the same result shape the test bench shows, for one converted and one Can not convert message (UJ-5, REQ-14).
 - A rule edited and saved in the mapping editor changes the file in `mappings/`, and the next conversion follows it with no rebuild (UJ-4).
@@ -92,7 +96,7 @@ Target band: **Good** for OKR-1, **Passable** for OKR-2.
 
 - Non-goal: deployment to Azure; login; conversion history (PRD out of scope).
 - Non-goal: SCRIPT versions other than 2017071 and 2023011.
-- Non-goal: mapping configuration for transactions other than NewRx; the engine stays generic, only NewRx ships.
+- Non-goal: mapping configuration for transactions other than NewRx; the engine stays generic, only NewRx ships. S5's second transaction lives in test fixtures only.
 - Non-goal: creating new mapping files from the editor, an `expression` rule operation, a Redis mapping cache, generated TypeScript types (arch-epic, deferred beyond this epic).
 - Non-goal: licensed NCPDP schemas; this epic runs on the dummy schemas in `schemas/` (OQ-1).
 
@@ -115,3 +119,7 @@ Target band: **Good** for OKR-1, **Passable** for OKR-2.
 - Decision: 2026-12-20 — stories S1–S4 adopted verbatim from the prd-epic Chunky story slice map.
 - Decision: 2026-12-20 — build order is one lane S1 → S2 → S3 → S4: all four change the engine or the mapping loader, so none run in parallel.
 - Decision: 2026-12-20 — the `drop` operation and the D4 forward drops (`NCPDPID`, `BusinessName`) land in S2 with REQ-12, so S1 needs only `rename`; the 2017071 sample holds neither element.
+- Decision: 2026-12-20 — OKR-2 target raised from Passable to Good (user): a new transaction converts once its schemas and mapping files are added, with no code change. The Epic PRD still says Passable and is not edited.
+- Decision: 2026-12-20 — REQ-25 is proven with a test-only transaction in S5, built after S3; REQ-26 (show the transaction) joins S1 (user).
+- Decision: 2026-12-20 — build order is S1 → S2 → S3 → S5 → S4, so the engine work finishes before the editor.
+- Note: the technical design's OKR check lists OKR-2 Good as "not targeted". AD-3, AD-6 and AD-8 already carry it, so no design change is needed; the architect may update that table.

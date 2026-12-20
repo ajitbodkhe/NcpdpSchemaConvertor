@@ -3,7 +3,7 @@ id: 1
 type: story
 title: "Convert a NewRx forward, end to end"
 parent: "epic-newrx-converter"
-covers: ["REQ-01", "REQ-02", "REQ-09", "REQ-10", "REQ-11", "REQ-13", "REQ-14", "REQ-15", "REQ-16", "REQ-17", "REQ-22", "REQ-24"]
+covers: ["REQ-01", "REQ-02", "REQ-09", "REQ-10", "REQ-11", "REQ-13", "REQ-14", "REQ-15", "REQ-16", "REQ-17", "REQ-22", "REQ-24", "REQ-26"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1", "INV-2", "INV-3"]
 context: ["_bmad-output/epic-newrx-converter/epic-newrx-converter.md", "_bmad-output/epic-newrx-converter/arch-epic-newrx-converter/arch-epic-newrx-converter.md", "_bmad-output/epic-newrx-converter/arch-epic-newrx-converter/contract.yaml", "docs/schema-differences.md", "schemas/2017071/newrx.xsd", "schemas/2023011/newrx.xsd", "samples/2017071/newrx-sample.xml", "samples/2023011/newrx-sample.xml"]
@@ -46,6 +46,7 @@ Priya loads the 2017071 NewRx sample in the local test bench and gets schema-val
 *Test bench*
 - **REQ-22 — One-click samples:** The test bench shall offer each listed sample as a one-click input.
 - **REQ-17 — Show source version:** WHEN the user pastes or loads a message, the test bench shall show the detected source version.
+- **REQ-26 — Show transaction:** WHEN the user pastes or loads a message, the test bench shall show the detected transaction.
 - **REQ-16 — Show converted:** WHEN the user selects Convert and the outcome is `converted`, the test bench shall show the converted XML and its warnings.
 - **REQ-16 — Show Can not convert:** WHEN the outcome is `cannotConvert`, the test bench shall show the text "Can not convert" and each reason.
 
@@ -72,7 +73,7 @@ Priya loads the 2017071 NewRx sample in the local test bench and gets schema-val
 | REQ-15 | `curl -X POST /api/convert` with the sample | 200 with the result JSON | Manual curl |
 | REQ-15 empty | `{}` | 400 | Unit or manual test |
 | REQ-24 | Engine as built; then a temporary `"NewRx"` literal in a library file | Test passes; then fails naming the literal | Test run, done once by hand |
-| REQ-16, REQ-17, REQ-22 | Browser: click the 2017071 sample, then Convert | "Source: 2017071" shows; converted XML shows | Manual browser check |
+| REQ-16, REQ-17, REQ-22, REQ-26 | Browser: click the 2017071 sample, then Convert | "Source: 2017071" and "Transaction: NewRx" show; converted XML shows | Manual browser check |
 
 Verify: With `func start` and `npm run dev` running, click the 2017071 sample in the test bench, select Convert, copy the output to a file, and `xmllint --noout --schema schemas/2023011/newrx.xsd <file>` reports it valid.
 
@@ -86,7 +87,7 @@ Verify: With `func start` and `npm run dev` running, click the 2017071 sample in
 
 ## Notes
 
-- Decision: 2026-12-20 — no UX design (epic Notes); the builder picks the test bench layout. It needs a sample picker, an XML input box, a source version label, a Convert button, and an output area for XML, warnings and reasons.
+- Decision: 2026-12-20 — no UX design (epic Notes); the builder picks the test bench layout. It needs a sample picker, an XML input box, a source version and transaction label, a Convert button, and an output area for XML, warnings and reasons.
 - Decision: 2026-12-20 — a `cannotConvert` result carries no Error message XML until story 3 adds AD-14; until then `xml` is null.
 - Assumption: `func start` runs with `AzureWebJobsStorage` empty (technical design, Stack). IF it refuses, THEN the person installs Azurite and sets `UseDevelopmentStorage=true`.
 - High-risk extra check: run `xmllint` on the browser output (Verify line), not only the xUnit fixture, so the schema check is proven outside .NET.
