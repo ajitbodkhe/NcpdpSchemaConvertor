@@ -118,6 +118,20 @@ paths:
                   - { $ref: '#/components/schemas/SegmentFile' }
                   - { $ref: '#/components/schemas/TransactionFile' }
         '404': { description: Id not in GET /mappings }
+        '422':
+          description: >
+            The file on disk fails the load-time checks (REQ-18). reasons are its ConfigInvalid
+            reasons; raw is the file text as it is on disk, for fixing in the editor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reasons, raw]
+                properties:
+                  reasons:
+                    type: array
+                    items: { $ref: '#/components/schemas/Reason' }
+                  raw: { type: string }
     put:
       summary: Save one mapping file (REQ-19, REQ-20)
       requestBody:

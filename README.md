@@ -46,6 +46,9 @@ The API finds the repository root by walking up to the first folder that holds `
 | `POST /api/detect` `{ "xml": "..." }` | Source version and transaction. |
 | `GET /api/versions` | Supported versions. |
 | `GET /api/samples`, `GET /api/samples/{id}` | Sample messages from `samples/`. |
+| `GET /api/mappings` | Every segment and transaction file, per direction: `{ id, direction, kind, name }`. |
+| `GET /api/mappings/{id}` | One file's JSON, e.g. `2017071-to-2023011/segments/patient`. `422 { reasons, raw }` when the file on disk fails the load-time checks; `404` for an id not in the list. |
+| `PUT /api/mappings/{id}` | Save one file: `204`, or `422 { reasons }` when the edit fails the checks (the file keeps its content); `404` for an id not in the list. |
 
 ```bash
 python3 -c "import json;print(json.dumps({'xml':open('samples/2017071/newrx-sample.xml').read()}))" \
@@ -85,6 +88,25 @@ optional and is added to the warning message.
 Elements without a rule pass through unchanged. Two rules on the same element, unknown fields or a
 missing mounted segment make the conversion fail with `ConfigInvalid`. Changed files are picked up
 on the next conversion without a rebuild.
+
+## Edit rules in the mapping editor
+
+With the API and the test bench running, click **Mappings** at the top of the test bench. The left
+column lists every segment and transaction file, grouped by direction. Click one to open its JSON;
+below the text the editor shows its rules (and, for a transaction file, its mounts).
+
+Edit the text and click **Save**. The API runs the same load-time checks as the converter on every
+mapping set that includes the file, with your edit in place:
+
+- If the edit passes, the API writes the file (JSON indented by two spaces, one rule per line)
+  through a temporary file, and the editor shows **Saved**. The next conversion uses it; no restart
+  is needed. `git diff mappings/` shows the change.
+- If it fails, the editor lists each reason and keeps your edit on screen; the file on disk is not
+  changed.
+
+A file that already fails the checks on disk opens with its reasons above the raw text, so it can
+be fixed and saved. Only the files the editor lists can be changed; `envelope.json` and
+`error-template.xml` are edited on disk, and new mapping files are added on disk.
 
 ## When a message cannot convert
 

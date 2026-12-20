@@ -94,3 +94,51 @@ textarea {
 button {
   cursor: pointer;
 }
+
+.views {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.views button[aria-pressed='true'],
+.mapping-files button.selected {
+  font-weight: 700;
+  outline: 2px solid #1d1d1f;
+}
+
+.mapping-editor {
+  grid-template-columns: minmax(14rem, 1fr) 3fr;
+}
+
+.mapping-group h3 {
+  font-size: 0.95rem;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.mapping-files {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.mapping-files li {
+  margin-bottom: 0.25rem;
+}
+
+.mapping-editor textarea {
+  min-height: 18rem;
+}
+
+table.rules {
+  border-collapse: collapse;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.8rem;
+}
+
+table.rules th,
+table.rules td {
+  border: 1px solid #ddd;
+  padding: 0.2rem 0.5rem;
+  text-align: left;
+}

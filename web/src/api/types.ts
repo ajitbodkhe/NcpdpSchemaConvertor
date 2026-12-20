@@ -53,3 +53,38 @@ export interface SampleInfo {
   version: string
   fileName: string
 }
+
+export type MappingKind = 'segment' | 'transaction'
+
+export interface MappingFileInfo {
+  id: string
+  direction: string
+  kind: MappingKind
+  name: string
+}
+
+export interface Rule {
+  op: 'rename' | 'drop'
+  path: string
+  to?: string
+  note?: string
+}
+
+export interface SegmentFile {
+  segment: string
+  rules: Rule[]
+}
+
+export interface TransactionFile {
+  transaction: string
+  mounts: { segment: string; at: string }[]
+  rules: Rule[]
+}
+
+/** GET /api/mappings/{id}: ok with the file text, or 422 with the reasons and the raw text (REQ-18). */
+export type MappingRead =
+  | { status: 'ok'; raw: string }
+  | { status: 'invalid'; raw: string; reasons: Reason[] }
+
+/** PUT /api/mappings/{id}: 204 saved, or 422 refused with reasons (REQ-19, REQ-20). */
+export type MappingSave = { status: 'saved' } | { status: 'invalid'; reasons: Reason[] }

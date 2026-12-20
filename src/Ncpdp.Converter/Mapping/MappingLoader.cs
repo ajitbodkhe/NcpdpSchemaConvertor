@@ -11,7 +11,7 @@ public sealed class MappingException(Reason reason) : Exception(reason.Message)
     public Reason Reason { get; } = reason;
 }
 
-/// <summary>Strict JSON settings shared by the engine and (later) the save endpoint (AD-3).</summary>
+/// <summary>Strict JSON settings shared by the engine and the save endpoint (AD-3).</summary>
 public static class MappingJson
 {
     public static JsonSerializerOptions Options { get; } = new()
@@ -34,9 +34,9 @@ public sealed partial class MappingLoader
 {
     public const string MappingsFolder = "mappings";
     private const string EnvelopeFileName = "envelope.json";
-    private const string SegmentsFolder = "segments";
-    private const string TransactionsFolder = "transactions";
-    private const string JsonExtension = ".json";
+    internal const string SegmentsFolder = "segments";
+    internal const string TransactionsFolder = "transactions";
+    internal const string JsonExtension = ".json";
 
     /// <summary>The closed rule vocabulary of this release (AD-4).</summary>
     public const string RenameOp = "rename";
@@ -55,6 +55,12 @@ public sealed partial class MappingLoader
     }
 
     public string MappingsRoot => Path.Combine(_root, MappingsFolder);
+
+    /// <summary>The cache this loader serves sets from; the save path removes entries it affects (AD-9).</summary>
+    public IMappingCache Cache => _cache;
+
+    /// <summary>Repository-relative path with forward slashes, as reasons name files.</summary>
+    public string RelativePath(string path) => Relative(path);
 
     public string EnvelopePath => Path.Combine(MappingsRoot, EnvelopeFileName);
 
@@ -130,7 +136,61 @@ public sealed partial class MappingLoader
         return set;
     }
 
-    private MappingSet Build(string direction, string transaction)
+    /// <summary>
+    /// Runs the load-time checks on one mapping set without caching it (AD-3, REQ-19). Files whose
+    /// absolute path is a key of <paramref name="overrides"/> are read from that text instead of disk.
+    /// </summary>
+    /// <returns>The reasons the set fails; empty when it passes.</returns>
+    public IReadOnlyList<Reason> Check(string direction, string transaction, IReadOnlyDictionary<string, string>? overrides = null)
+    {
+        try
+        {
+            Build(direction, transaction, overrides);
+            return [];
+        }
+        catch (MappingException ex)
+        {
+            return [ex.Reason];
+        }
+    }
+
+    /// <summary>
+    /// Runs the checks that apply to a segment file on its own: strict JSON and every rule (AD-3, AD-4).
+    /// Overlaps with other rules are found by <see cref="Check"/> on each set that mounts the segment.
+    /// </summary>
+    public IReadOnlyList<Reason> CheckSegment(string segmentPath, IReadOnlyDictionary<string, string>? overrides = null)
+    {
+        try
+        {
+            var path = Path.GetFullPath(segmentPath);
+            var segment = Read<SegmentFile>(path, overrides);
+            for (var r = 0; r < segment.Rules.Count; r++)
+            {
+                Resolve(segment.Rules[r], [], path, $"rules[{r}]");
+            }
+
+            return [];
+        }
+        catch (MappingException ex)
+        {
+            return [ex.Reason];
+        }
+    }
+
+    /// <summary>Reads a transaction file strictly; null when it cannot be read or fails the JSON checks.</summary>
+    internal TransactionFile? TryReadTransaction(string path)
+    {
+        try
+        {
+            return Read<TransactionFile>(path);
+        }
+        catch (MappingException)
+        {
+            return null;
+        }
+    }
+
+    private MappingSet Build(string direction, string transaction, IReadOnlyDictionary<string, string>? overrides = null)
     {
         var directionRoot = Path.Combine(MappingsRoot, direction);
         var transactionPath = Path.Combine(directionRoot, TransactionsFolder, transaction.ToLowerInvariant() + JsonExtension);
@@ -146,7 +206,7 @@ public sealed partial class MappingLoader
         Stamp(stamps, EnvelopePath);
         Stamp(stamps, transactionPath);
 
-        var transactionFile = Read<TransactionFile>(transactionPath);
+        var transactionFile = Read<TransactionFile>(transactionPath, overrides);
         var rules = new List<ResolvedRule>();
 
         for (var i = 0; i < transactionFile.Mounts.Count; i++)
@@ -169,13 +229,13 @@ public sealed partial class MappingLoader
             }
 
             var segmentPath = Path.Combine(directionRoot, SegmentsFolder, mount.Segment + JsonExtension);
-            if (!File.Exists(segmentPath))
+            if (!File.Exists(segmentPath) && overrides?.ContainsKey(segmentPath) != true)
             {
                 throw Invalid(transactionPath, mountRef, $"Mounted segment file {Relative(segmentPath)} does not exist.");
             }
 
             Stamp(stamps, segmentPath);
-            var segment = Read<SegmentFile>(segmentPath);
+            var segment = Read<SegmentFile>(segmentPath, overrides);
             var prefix = mount.At.Split('/');
             for (var r = 0; r < segment.Rules.Count; r++)
             {
@@ -248,10 +308,16 @@ public sealed partial class MappingLoader
         };
     }
 
-    private T Read<T>(string path)
+    private T Read<T>(string path, IReadOnlyDictionary<string, string>? overrides = null)
     {
         try
         {
+            if (overrides is not null && overrides.TryGetValue(path, out var text))
+            {
+                return JsonSerializer.Deserialize<T>(text, MappingJson.Options)
+                       ?? throw Invalid(path, null, "The file is empty (null).");
+            }
+
             using var stream = File.OpenRead(path);
             return JsonSerializer.Deserialize<T>(stream, MappingJson.Options)
                    ?? throw Invalid(path, null, "The file is empty (null).");

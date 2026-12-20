@@ -3,14 +3,14 @@ title: 'Edit a shared mapping rule'
 type: feature
 ticket: '4'
 created: '2026-12-20'
-status: draft
-baseline_revision: ''
+status: built
+baseline_revision: 'c732842e5274983a9ebbb30e5bc53138927e0118'
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context: ["_bmad-output/epic-newrx-converter/tickets/story-edit-a-shared-mapping-rule.md", "_bmad-output/epic-newrx-converter/arch-epic-newrx-converter/arch-epic-newrx-converter.md", "_bmad-output/epic-newrx-converter/arch-epic-newrx-converter/contract.yaml"]
 ---
@@ -60,13 +60,13 @@ context: ["_bmad-output/epic-newrx-converter/tickets/story-edit-a-shared-mapping
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/Ncpdp.Converter/Mapping/MappingLoader.cs` -- let `Build` (and so the checks) read selected files from an in-memory override `{ absolute path → text }`; add a public `Check(direction, transaction, overrides)` returning reasons -- AD-3, REQ-19.
-- [ ] `src/Ncpdp.Converter/Mapping/MappingStore.cs` (new, in the library) -- `List()`, `Read(id)` (content, or 422 reasons + raw), `Save(id, json)`: id must be listed; checks every set that includes the file (segment → each transaction file of that direction that mounts it; transaction → itself); write `{file}.tmp` then `File.Replace`; two-space indent; remove affected cache entries -- REQ-18–21, AD-11.
-- [ ] `src/Ncpdp.Converter.Api/MappingFunctions.cs` (new), `Program.cs` -- `GET mappings/{*id}` (list when empty, else read), `PUT mappings/{*id}`; 200/204/404/422 per contract -- REQ-18–20.
-- [ ] `tests/Ncpdp.Converter.Tests/MappingStoreTests.cs` (new) -- one test per Matrix row on a `TestPaths.CopyRoot()` copy, with byte-equality checks for refused edits and a check that no file outside the target changed.
-- [ ] `contract.yaml`, `web/src/api/types.ts`, `web/src/api/client.ts` -- 422 `{ reasons, raw }` on read; mappings types and calls.
-- [ ] `web/src/MappingEditor.tsx` (new), `web/src/App.tsx` -- view switch (Test bench | Mappings); files grouped by direction; JSON text editor of the selected file showing rules (and mounts); Save; "Saved" on 204; reasons on 422 with the edit kept; a broken file opens with its reasons and raw text -- REQ-18–20.
-- [ ] `README.md` -- how to edit rules in the editor.
+- [x] `src/Ncpdp.Converter/Mapping/MappingLoader.cs` -- let `Build` (and so the checks) read selected files from an in-memory override `{ absolute path → text }`; add a public `Check(direction, transaction, overrides)` returning reasons -- AD-3, REQ-19.
+- [x] `src/Ncpdp.Converter/Mapping/MappingStore.cs` (new, in the library) -- `List()`, `Read(id)` (content, or 422 reasons + raw), `Save(id, json)`: id must be listed; checks every set that includes the file (segment → each transaction file of that direction that mounts it; transaction → itself); write `{file}.tmp` then `File.Replace`; two-space indent; remove affected cache entries -- REQ-18–21, AD-11.
+- [x] `src/Ncpdp.Converter.Api/MappingFunctions.cs` (new), `Program.cs` -- `GET mappings/{*id}` (list when empty, else read), `PUT mappings/{*id}`; 200/204/404/422 per contract -- REQ-18–20.
+- [x] `tests/Ncpdp.Converter.Tests/MappingStoreTests.cs` (new) -- one test per Matrix row on a `TestPaths.CopyRoot()` copy, with byte-equality checks for refused edits and a check that no file outside the target changed.
+- [x] `contract.yaml`, `web/src/api/types.ts`, `web/src/api/client.ts` -- 422 `{ reasons, raw }` on read; mappings types and calls.
+- [x] `web/src/MappingEditor.tsx` (new), `web/src/App.tsx` -- view switch (Test bench | Mappings); files grouped by direction; JSON text editor of the selected file showing rules (and mounts); Save; "Saved" on 204; reasons on 422 with the edit kept; a broken file opens with its reasons and raw text -- REQ-18–20.
+- [x] `README.md` -- how to edit rules in the editor.
 
 **Acceptance Criteria:**
 - REQ-20: The API shall write a saved file as JSON indented by two spaces.
@@ -76,9 +76,25 @@ context: ["_bmad-output/epic-newrx-converter/tickets/story-edit-a-shared-mapping
 
 ## Implementation Notes
 
+- Loader: `Check(direction, transaction, overrides)` and `CheckSegment(path, overrides)` reuse `Build`/`Resolve`/`Read`; `Read<T>` takes the override text for a listed path. `Cache` and `RelativePath` are exposed so the store shares the converter's loader instance (and so its `IMappingCache`).
+- Store: a segment save first runs `CheckSegment` (covers a segment no transaction mounts), then `Check` on each transaction of its direction whose on-disk file mounts it. GET runs the same checks on the disk text, so a file whose set fails (for example a segment whose mounting transaction also mounts a broken segment) opens as 422 with those reasons.
+- Format: the checked JSON is re-serialized from the strict records (null `to`/`note` omitted), two-space indent, one rule or mount per line, trailing newline. The shipped segment files round-trip byte-identical; `newrx.json` loses the column alignment of its mounts on its first save.
+- `describeReason` moved to `web/src/reasons.ts` (shared by both views; keeps oxlint fast-refresh rule clean).
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+**Pass 1 (quick lens, retried after the first reviewer stalled):** high 0 · medium 1 · low 5. Routes: patch 5, defer 1.
+
+| # | Finding | Verdict | Route | Evidence / action |
+|---|---------|---------|-------|-------------------|
+| 1 | A broken sibling file (e.g. pharmacy) makes a valid patient file read as 422 and refuses its save | medium | patch | `MappingStore.Check` reports every reason from the whole set; REQ-18/19 refuse only when this file fails. Fix: report only reasons naming this file (or the AD-5 overlap naming it). |
+| 2 | Unreadable file gives `raw: null`, contract requires a string | low | patch | `Read` returns `Raw = null` on IO error. Fix: empty string. |
+| 3 | Disk write failure returned as 422 refusal | low | patch | Save's IO catch maps to `Invalid`. Fix: distinct status → 500. |
+| 4 | Case-differing names: override lookup misses, old disk text is checked | low | patch | Ordinal keys vs `ToLowerInvariant()`/as-written mount names on a case-insensitive FS. Fix: `OrdinalIgnoreCase`. |
+| 5 | "Saved" depends on the follow-up GET | low | patch | `save()` sets status only after the re-read. Fix: set on 204. |
+| 6 | "API test" rows exercised only at store level | low | defer | No API test project exists; adding one is new structure. Routes, 404 on `..%2Fenvelope`, 422 and 204 were checked live with curl by the implementer. Logged in deferred-work.md. |
 
 ## Design Notes
 

@@ -1,19 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api/client'
-import type { ConversionResult, DetectResult, Reason, SampleInfo } from './api/types'
+import type { ConversionResult, DetectResult, SampleInfo } from './api/types'
+import MappingEditor from './MappingEditor'
+import { describeReason } from './reasons'
 
 const DETECT_DELAY_MS = 300
 
-function describeReason(reason: Reason): string {
-  const where = [
-    reason.line != null ? `line ${reason.line}${reason.column != null ? `, column ${reason.column}` : ''}` : null,
-    reason.path,
-    reason.file ? `${reason.file}${reason.rule ? ` ${reason.rule}` : ''}` : null,
-  ].filter(Boolean)
-  return where.length > 0 ? `${reason.message} (${where.join('; ')})` : reason.message
-}
+type View = 'bench' | 'mappings'
 
 export default function App() {
+  const [view, setView] = useState<View>('bench')
   const [samples, setSamples] = useState<SampleInfo[]>([])
   const [versions, setVersions] = useState<string[]>([])
   const [xml, setXml] = useState('')
@@ -87,104 +83,120 @@ export default function App() {
     <main>
       <h1>NCPDP SCRIPT converter</h1>
 
-      <section aria-label="Samples" className="samples">
-        <span>Samples:</span>
-        {samples.map((s) => (
-          <button key={s.id} type="button" onClick={() => loadSample(s.id)} title={s.id}>
-            {s.version} / {s.fileName}
-          </button>
-        ))}
-      </section>
+      <nav className="views" aria-label="Views">
+        <button type="button" aria-pressed={view === 'bench'} onClick={() => setView('bench')}>
+          Test bench
+        </button>
+        <button type="button" aria-pressed={view === 'mappings'} onClick={() => setView('mappings')}>
+          Mappings
+        </button>
+      </nav>
 
-      <div className="columns">
-        <section className="pane">
-          <h2>Input</h2>
-          <textarea
-            aria-label="Input XML"
-            value={xml}
-            onChange={(e) => {
-              setXml(e.target.value)
-              setResult(null)
-            }}
-            spellCheck={false}
-            placeholder="Paste a SCRIPT message or pick a sample"
-          />
-          <div className="detected" aria-live="polite">
-            <span>Source: {detected?.sourceVersion ?? '—'}</span>
-            <span>Transaction: {detected?.transaction ?? '—'}</span>
-          </div>
-          {detectError && <p className="error">{detectError}</p>}
-          {detected && detected.reasons.length > 0 && (
-            <ul className="reasons">
-              {detected.reasons.map((r, i) => (
-                <li key={i}>
-                  <strong>{r.code}</strong>: {describeReason(r)}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="actions">
-            <label>
-              Target{' '}
-              <select value={target} onChange={(e) => setTarget(e.target.value)}>
-                <option value="">default (other version)</option>
-                {versions.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" onClick={convert} disabled={busy || xml.trim() === ''}>
-              {busy ? 'Converting…' : 'Convert'}
+      {/* Both views stay mounted, so switching keeps the input and any unsaved edit. */}
+      <div hidden={view !== 'mappings'}>
+        <MappingEditor />
+      </div>
+
+      <div hidden={view !== 'bench'}>
+        <section aria-label="Samples" className="samples">
+          <span>Samples:</span>
+          {samples.map((s) => (
+            <button key={s.id} type="button" onClick={() => loadSample(s.id)} title={s.id}>
+              {s.version} / {s.fileName}
             </button>
-          </div>
+          ))}
         </section>
 
-        <section className="pane">
-          <h2>Output</h2>
-          {error && <p className="error">{error}</p>}
-          {result?.outcome === 'converted' && (
-            <>
-              <p className="ok">
-                Converted {result.sourceVersion} → {result.targetVersion} ({result.transaction})
-              </p>
-              <pre className="xml">{result.xml}</pre>
-              <h3>Warnings</h3>
-              {result.warnings.length === 0 ? (
-                <p>No warnings</p>
-              ) : (
-                <ul>
-                  {result.warnings.map((w, i) => (
-                    <li key={i}>
-                      <strong>{w.code}</strong> {w.path}: {w.message}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-          {result?.outcome === 'cannotConvert' && (
-            <>
-              <p className="error">Can not convert</p>
+        <div className="columns">
+          <section className="pane">
+            <h2>Input</h2>
+            <textarea
+              aria-label="Input XML"
+              value={xml}
+              onChange={(e) => {
+                setXml(e.target.value)
+                setResult(null)
+              }}
+              spellCheck={false}
+              placeholder="Paste a SCRIPT message or pick a sample"
+            />
+            <div className="detected" aria-live="polite">
+              <span>Source: {detected?.sourceVersion ?? '—'}</span>
+              <span>Transaction: {detected?.transaction ?? '—'}</span>
+            </div>
+            {detectError && <p className="error">{detectError}</p>}
+            {detected && detected.reasons.length > 0 && (
               <ul className="reasons">
-                {result.reasons.map((r, i) => (
+                {detected.reasons.map((r, i) => (
                   <li key={i}>
                     <strong>{r.code}</strong>: {describeReason(r)}
                   </li>
                 ))}
               </ul>
-              {result.xml && (
-                <>
-                  <h3>Error message</h3>
-                  <pre className="xml" aria-label="Error message XML">
-                    {result.xml}
-                  </pre>
-                </>
-              )}
-            </>
-          )}
-        </section>
+            )}
+            <div className="actions">
+              <label>
+                Target{' '}
+                <select value={target} onChange={(e) => setTarget(e.target.value)}>
+                  <option value="">default (other version)</option>
+                  {versions.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" onClick={convert} disabled={busy || xml.trim() === ''}>
+                {busy ? 'Converting…' : 'Convert'}
+              </button>
+            </div>
+          </section>
+
+          <section className="pane">
+            <h2>Output</h2>
+            {error && <p className="error">{error}</p>}
+            {result?.outcome === 'converted' && (
+              <>
+                <p className="ok">
+                  Converted {result.sourceVersion} → {result.targetVersion} ({result.transaction})
+                </p>
+                <pre className="xml">{result.xml}</pre>
+                <h3>Warnings</h3>
+                {result.warnings.length === 0 ? (
+                  <p>No warnings</p>
+                ) : (
+                  <ul>
+                    {result.warnings.map((w, i) => (
+                      <li key={i}>
+                        <strong>{w.code}</strong> {w.path}: {w.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+            {result?.outcome === 'cannotConvert' && (
+              <>
+                <p className="error">Can not convert</p>
+                <ul className="reasons">
+                  {result.reasons.map((r, i) => (
+                    <li key={i}>
+                      <strong>{r.code}</strong>: {describeReason(r)}
+                    </li>
+                  ))}
+                </ul>
+                {result.xml && (
+                  <>
+                    <h3>Error message</h3>
+                    <pre className="xml" aria-label="Error message XML">
+                      {result.xml}
+                    </pre>
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        </div>
       </div>
     </main>
   )
