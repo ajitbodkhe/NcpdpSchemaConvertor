@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DUMMY Error message (SCRIPT 2017071 shape). All people, IDs and numbers are fictitious. -->
+<Message xmlns="http://www.ncpdp.org/schema/SCRIPT"
+         DatatypesVersion="2017071" TransportVersion="2017071" TransactionDomain="SCRIPT"
+         TransactionVersion="2017071" StructuresVersion="2017071" ECLVersion="2017071">
+  <Header>
+    <To Qualifier="P">1234567</To>
+    <From Qualifier="C">9876543</From>
+    <MessageID>MSG-2017-0001</MessageID>
+    <SentTime>2026-12-19T10:15:00Z</SentTime>
+    <SenderSoftware>
+      <SenderSoftwareDeveloper>Example EHR Inc</SenderSoftwareDeveloper>
+      <SenderSoftwareProduct>ExampleRx</SenderSoftwareProduct>
+      <SenderSoftwareVersionRelease>1.0</SenderSoftwareVersionRelease>
+    </SenderSoftware>
+    <PrescriberOrderNumber>ORD-0001</PrescriberOrderNumber>
+  </Header>
+  <Body>
+    <Error>
+      <ErrorCode>900</ErrorCode>
+      <DescriptionCode>3000</DescriptionCode>
+      <ErrorDescription>Dummy error for testing.</ErrorDescription>
+    </Error>
+  </Body>
+</Message>

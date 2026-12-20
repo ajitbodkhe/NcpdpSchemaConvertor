@@ -174,7 +174,14 @@ export default function App() {
                   </li>
                 ))}
               </ul>
-              {result.xml && <pre className="xml">{result.xml}</pre>}
+              {result.xml && (
+                <>
+                  <h3>Error message</h3>
+                  <pre className="xml" aria-label="Error message XML">
+                    {result.xml}
+                  </pre>
+                </>
+              )}
             </>
           )}
         </section>

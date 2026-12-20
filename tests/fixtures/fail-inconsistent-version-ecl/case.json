@@ -1,0 +1,1 @@
+{"targetVersion": "2023011", "outcome": "cannotConvert", "reasonCodes": ["InconsistentVersion"], "xml": "null", "messageContains": ["DatatypesVersion", "TransportVersion", "TransactionVersion", "StructuresVersion", "ECLVersion"]}

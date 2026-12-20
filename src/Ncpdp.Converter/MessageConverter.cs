@@ -23,11 +23,13 @@ public sealed class MessageConverter : IMessageConverter
 {
     private readonly MappingLoader _loader;
     private readonly SchemaCache _schemas;
+    private readonly ErrorMessageBuilder _errors;
 
     public MessageConverter(string root, IMappingCache? cache = null)
     {
         _loader = new MappingLoader(root, cache);
         _schemas = new SchemaCache(root);
+        _errors = new ErrorMessageBuilder(_loader.MappingsRoot, _schemas);
     }
 
     public MappingLoader Loader => _loader;
@@ -39,7 +41,7 @@ public sealed class MessageConverter : IMessageConverter
         // 1. Parse (line info on, whitespace kept so untouched nodes pass through as they are).
         if (!TryParse(xml, out var document, out var parseReason))
         {
-            return Fail(null, requestedTarget, null, parseReason);
+            return Fail(null, null, requestedTarget, null, parseReason);
         }
 
         EnvelopeFile envelope;
@@ -49,14 +51,18 @@ public sealed class MessageConverter : IMessageConverter
         }
         catch (MappingException ex)
         {
-            return Fail(null, requestedTarget, null, ex.Reason);
+            // envelope.json is unreadable: no Error message can be built (AD-14).
+            return Fail(null, null, requestedTarget, null, ex.Reason);
         }
+
+        // The Error message (AD-14) is built from the input root and header as they were read.
+        var reply = new Reply(document.Root!, envelope);
 
         // 2. Version and transaction.
         var detected = Detect(document, envelope);
         if (detected.Reasons.Count > 0)
         {
-            return Fail(detected.SourceVersion, requestedTarget, detected.Transaction, [.. detected.Reasons]);
+            return Fail(reply, detected.SourceVersion, requestedTarget, detected.Transaction, [.. detected.Reasons]);
         }
 
         var source = detected.SourceVersion!;
@@ -64,19 +70,35 @@ public sealed class MessageConverter : IMessageConverter
         var target = requestedTarget ?? DefaultTarget(envelope, source);
         if (target is null)
         {
-            return Fail(source, string.Empty, transaction, new Reason(
+            return Fail(reply, source, string.Empty, transaction, new Reason(
                 ReasonCode.UnsupportedVersion,
                 $"No default target version for source {source}; give a target version."));
         }
 
         if (!envelope.SupportedVersions.Contains(target, StringComparer.Ordinal))
         {
-            return Fail(source, target, transaction, new Reason(
+            return Fail(reply, source, target, transaction, new Reason(
                 ReasonCode.UnsupportedVersion,
                 $"Target version {target} is not supported (supported: {string.Join(", ", envelope.SupportedVersions)})."));
         }
 
-        // 3. Input schema check and 4. same-version path arrive with story 3.
+        // 3. Input schema check against schemas/{source}/{transaction}.xsd, all errors (REQ-05, AD-8).
+        if (MissingSchema(source, transaction) is { } noSourceSchema)
+        {
+            return Fail(reply, source, target, transaction, noSourceSchema);
+        }
+
+        var inputErrors = _schemas.Validate(xml, source, transaction, ReasonCode.InputSchemaInvalid);
+        if (inputErrors.Count > 0)
+        {
+            return Fail(reply, source, target, transaction, [.. inputErrors]);
+        }
+
+        // 4. Same version: the input, unchanged; it already passed its schema (REQ-06, INV-1).
+        if (string.Equals(target, source, StringComparison.Ordinal))
+        {
+            return new ConversionResult(Outcome.Converted, source, target, transaction, xml, [], []);
+        }
 
         // 5. Mapping load (cached while files are unchanged, AD-9).
         MappingSet set;
@@ -86,8 +108,11 @@ public sealed class MessageConverter : IMessageConverter
         }
         catch (MappingException ex)
         {
-            return Fail(source, target, transaction, ex.Reason);
+            return Fail(reply, source, target, transaction, ex.Reason);
         }
+
+        // Step 6 changes the document; keep the input root and header for the Error message.
+        reply = reply with { Input = Snapshot(document.Root!, envelope) };
 
         // 6. Resolve every rule on the input tree first, then apply (AD-5).
         var transactionElement = TransactionElement(document, envelope)!;
@@ -148,11 +173,16 @@ public sealed class MessageConverter : IMessageConverter
         }
 
         // 7. Serialize and validate against the target schema (INV-1).
+        if (MissingSchema(target, transaction) is { } noTargetSchema)
+        {
+            return Fail(reply, source, target, transaction, noTargetSchema);
+        }
+
         var output = Serialize(document);
         var errors = _schemas.Validate(output, target, transaction, ReasonCode.OutputSchemaInvalid);
         if (errors.Count > 0)
         {
-            return Fail(source, target, transaction, [.. errors]);
+            return Fail(reply, source, target, transaction, [.. errors]);
         }
 
         return new ConversionResult(Outcome.Converted, source, target, transaction, output, warnings, []);
@@ -302,9 +332,39 @@ public sealed class MessageConverter : IMessageConverter
     private static int? ColumnOf(XElement element) =>
         element is IXmlLineInfo info && info.HasLineInfo() ? info.LinePosition : null;
 
-    // story 3 adds the NCPDP Error message (AD-14); until then Can not convert carries xml null.
-    private static ConversionResult Fail(string? source, string? target, string? transaction, params Reason[] reasons) =>
-        new(Outcome.CannotConvert, source, target ?? string.Empty, transaction, null, [], reasons);
+    /// <summary>A transaction with no schema file for a version has no mapping (REQ-07); null when the file exists.</summary>
+    private Reason? MissingSchema(string version, string transaction)
+    {
+        if (_schemas.HasSchema(version, transaction))
+        {
+            return null;
+        }
+
+        var file = _schemas.RelativeSchemaPath(version, transaction);
+        return new Reason(
+            ReasonCode.NoMapping,
+            $"No schema for transaction {transaction} in version {version} (expected {file}).",
+            File: file);
+    }
+
+    /// <summary>Root name, attributes and a copy of the header: all the Error message needs from the input.</summary>
+    private static XElement Snapshot(XElement root, EnvelopeFile envelope)
+    {
+        var header = root.Element(root.Name.Namespace + envelope.HeaderElement);
+        return new XElement(root.Name, root.Attributes(), header is null ? null : new XElement(header));
+    }
+
+    /// <summary>
+    /// Can not convert. With a reply context and a supported source version, <c>xml</c> holds the NCPDP Error
+    /// message (AD-14); otherwise, or when that message fails <c>error.xsd</c>, <c>xml</c> is null.
+    /// </summary>
+    private ConversionResult Fail(Reply? reply, string? source, string? target, string? transaction, params Reason[] reasons)
+    {
+        var errorXml = reply is null ? null : _errors.Build(reply.Input, reply.Envelope, source, reasons);
+        return new(Outcome.CannotConvert, source, target ?? string.Empty, transaction, errorXml, [], reasons);
+    }
+
+    private sealed record Reply(XElement Input, EnvelopeFile Envelope);
 
     private sealed class Utf8StringWriter : StringWriter
     {

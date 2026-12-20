@@ -22,6 +22,12 @@ public sealed class SchemaCache
     public string SchemaPath(string version, string transaction) =>
         Path.Combine(_root, SchemasFolder, version, transaction.ToLowerInvariant() + XsdExtension);
 
+    /// <summary>The schema path relative to the root, with forward slashes, e.g. <c>schemas/2017071/newrx.xsd</c>.</summary>
+    public string RelativeSchemaPath(string version, string transaction) => Relative(SchemaPath(version, transaction));
+
+    /// <summary>True when <c>schemas/{version}/{transaction lower}.xsd</c> exists.</summary>
+    public bool HasSchema(string version, string transaction) => File.Exists(SchemaPath(version, transaction));
+
     /// <summary>
     /// Validates <paramref name="xml"/> against the schema for the version and transaction.
     /// Returns one reason per schema error, each with line, column and element path.
@@ -36,7 +42,8 @@ public sealed class SchemaCache
         }
         catch (Exception ex) when (ex is IOException or XmlException or XmlSchemaException or UnauthorizedAccessException)
         {
-            return [new Reason(code, $"Schema {Relative(path)} cannot be loaded: {ex.Message}", File: Relative(path))];
+            // A broken schema file is configuration, not the message's fault, whatever the step.
+            return [new Reason(ReasonCode.ConfigInvalid, $"Schema {Relative(path)} cannot be loaded: {ex.Message}", File: Relative(path))];
         }
 
         var reasons = new List<Reason>();

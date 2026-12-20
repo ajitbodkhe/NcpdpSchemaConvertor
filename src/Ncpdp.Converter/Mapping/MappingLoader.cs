@@ -90,6 +90,17 @@ public sealed partial class MappingLoader
         }
 
         RequireNcName(path, "bodyElement", envelope.BodyElement);
+        RequireNcName(path, "headerElement", envelope.HeaderElement);
+        if (envelope.SwapOnReply.Count % 2 != 0)
+        {
+            throw Invalid(path, "swapOnReply", "Entries must come in pairs of elements to swap.");
+        }
+
+        for (var i = 0; i < envelope.SwapOnReply.Count; i++)
+        {
+            RequireNcName(path, $"swapOnReply[{i}]", envelope.SwapOnReply[i]);
+        }
+
         for (var i = 0; i < envelope.VersionAttributes.Count; i++)
         {
             RequireNcName(path, $"versionAttributes[{i}]", envelope.VersionAttributes[i]);

@@ -1,0 +1,7 @@
+<Body>
+  <Error>
+    <ErrorCode>{errorCode}</ErrorCode>
+    <DescriptionCode>{descriptionCode}</DescriptionCode>
+    <ErrorDescription>{errorDescription}</ErrorDescription>
+  </Error>
+</Body>

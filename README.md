@@ -85,3 +85,40 @@ optional and is added to the warning message.
 Elements without a rule pass through unchanged. Two rules on the same element, unknown fields or a
 missing mounted segment make the conversion fail with `ConfigInvalid`. Changed files are picked up
 on the next conversion without a rebuild.
+
+## When a message cannot convert
+
+The converter runs these steps in order and stops at the first one that fails, returning only that
+step's reasons (`outcome` `cannotConvert`):
+
+| Step | Reason code | When |
+|---|---|---|
+| 1. Parse | `MalformedXml` | The input is not well-formed XML (line and column given). |
+| 2. Version | `InconsistentVersion` | A version attribute is missing or the five values differ (each is listed). |
+| 2. Version | `UnsupportedVersion` | The source or the target version is not in `supportedVersions`. |
+| 3. Input check | `InputSchemaInvalid` | One per error against `schemas/{source}/{transaction}.xsd`. |
+| 3. Input check | `NoMapping` | The source version has no schema file for the transaction. |
+| 4. Same version | — | Target equals source: `converted`, `xml` is the input string unchanged. |
+| 5. Mapping load | `NoMapping` | No `transactions/{transaction}.json` for the direction. |
+| 5. Mapping load | `ConfigInvalid` | A mapping file fails a load-time check (names the file and rule). |
+| 7. Output check | `OutputSchemaInvalid` | One per error against `schemas/{target}/{transaction}.xsd`. |
+
+When the source version is known and supported, `xml` holds an NCPDP SCRIPT Error message in the
+source version: the input header with `To` and `From` swapped (attributes included), and a body
+filled from `mappings/error-template.xml`:
+
+```xml
+<Body>
+  <Error>
+    <ErrorCode>900</ErrorCode>
+    <DescriptionCode>3000</DescriptionCode>
+    <ErrorDescription>every reason message, joined with "; "</ErrorDescription>
+  </Error>
+</Body>
+```
+
+`ErrorCode` comes from `errorCode` in `mappings/envelope.json` and `DescriptionCode` from its
+`errorCodes` table, keyed by the first reason code. The Error message is checked against
+`schemas/{source}/error.xsd`. `xml` is null when the source version is unknown or unsupported,
+when `envelope.json` or the template cannot be read, or when the Error message fails that schema;
+the reasons still say why. The test bench shows the reasons and, below them, the Error message.
