@@ -34,12 +34,15 @@ public class ConfigOnlyTests
         var violations = FindViolations(SchemaNames(), dir);
 
         Assert.Equal(2, violations.Count);
+        Assert.Contains("RequestComment", SchemaNames());
         Assert.Contains(violations, v => v.Contains("Planted.cs:1") && v.Contains("\"NewRx\""));
         Assert.Contains(violations, v => v.Contains("AfterQuoteChar.cs:1") && v.Contains("\"NewRx\""));
     }
 
+    // Shipped schemas plus the test-only second transaction's schemas (REQ-24, story 5).
     internal static HashSet<string> SchemaNames() =>
-        Directory.EnumerateFiles(Path.Combine(TestPaths.Root, "schemas"), "*.xsd", SearchOption.AllDirectories)
+        new[] { Path.Combine(TestPaths.Root, "schemas"), Path.Combine(TestPaths.SecondTransaction, "schemas") }
+            .SelectMany(dir => Directory.EnumerateFiles(dir, "*.xsd", SearchOption.AllDirectories))
             .SelectMany(file => XsdName.Matches(File.ReadAllText(file)).Select(m => m.Groups[1].Value))
             .ToHashSet(StringComparer.Ordinal);
 

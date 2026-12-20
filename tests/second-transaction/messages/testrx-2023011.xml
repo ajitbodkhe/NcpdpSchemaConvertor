@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TEST-ONLY TestRx message (2023011). Fictitious. -->
+<Message xmlns="http://www.ncpdp.org/schema/SCRIPT"
+         DatatypesVersion="2023011" TransportVersion="2023011" TransactionDomain="SCRIPT"
+         TransactionVersion="2023011" StructuresVersion="2023011" ECLVersion="2023011">
+  <Header>
+    <To Qualifier="P">1234567</To>
+    <From Qualifier="C">9876543</From>
+    <MessageID>TEST-0001</MessageID>
+  </Header>
+  <Body>
+    <TestRx>
+      <Patient>
+        <HumanPatient>
+          <LastName>Testpatient</LastName>
+          <SexAtBirth>F</SexAtBirth>
+        </HumanPatient>
+      </Patient>
+      <RequestComment>Test-only transaction.</RequestComment>
+    </TestRx>
+  </Body>
+</Message>

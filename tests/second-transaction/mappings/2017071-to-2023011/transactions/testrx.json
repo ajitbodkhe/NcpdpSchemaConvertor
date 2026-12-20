@@ -1,0 +1,9 @@
+{
+  "transaction": "TestRx",
+  "mounts": [
+    { "segment": "patient", "at": "Patient" }
+  ],
+  "rules": [
+    { "op": "rename", "path": "RequestNote", "to": "RequestComment" }
+  ]
+}

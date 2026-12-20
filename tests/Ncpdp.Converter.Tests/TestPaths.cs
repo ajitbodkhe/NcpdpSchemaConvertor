@@ -7,6 +7,9 @@ internal static class TestPaths
 
     public static string Fixtures => Path.Combine(Root, "tests", "fixtures");
 
+    /// <summary>Test-only second transaction (story 5): schemas/, mappings/ and messages/.</summary>
+    public static string SecondTransaction => Path.Combine(Root, "tests", "second-transaction");
+
     public static string Sample(string version, string name) => Path.Combine(Root, "samples", version, name);
 
     private static string FindRoot()
