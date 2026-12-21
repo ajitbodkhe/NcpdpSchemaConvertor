@@ -7,6 +7,8 @@ import shutil
 import tempfile
 import time
 import urllib.request
+
+import requests
 from pathlib import Path
 
 from robot.api.deco import keyword, library
@@ -111,3 +113,26 @@ class ConverterFiles:
                 last = str(error)
             time.sleep(1)
         raise AssertionError(f"{url} did not respond within {timeout} s: {last}")
+
+    @keyword
+    def post_chunked(self, url: str, size: int, chunk: int = 8192) -> dict:
+        """POSTs size bytes as a chunked body (Transfer-Encoding: chunked, no Content-Length) and
+        returns {status, body}. RequestsLibrary cannot log a body without a length, so this sends it
+        with requests directly."""
+        size, chunk = int(size), int(chunk)
+
+        def chunks():
+            sent = 0
+            while sent < size:
+                part = min(chunk, size - sent)
+                sent += part
+                yield b"x" * part
+
+        response = requests.post(url, data=chunks(), headers={"Content-Type": "application/json"}, timeout=60)
+        if "Content-Length" in response.request.headers:
+            raise AssertionError("The request was not sent chunked.")
+        try:
+            body = response.json()
+        except ValueError:
+            body = response.text
+        return {"status": response.status_code, "body": body}

@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ncpdp.Converter\Ncpdp.Converter.csproj" />
+    <!-- RequestLimits (the 413 request-size limit) lives in the API project. -->
+    <ProjectReference Include="..\..\src\Ncpdp.Converter.Api\Ncpdp.Converter.Api.csproj" />
   </ItemGroup>
 
 </Project>

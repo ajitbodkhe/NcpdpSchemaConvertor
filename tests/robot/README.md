@@ -37,12 +37,16 @@ request bodies and screenshots.
 
 ```bash
 cd tests/robot
-.venv/bin/robot --outputdir results story-4-edit-a-shared-mapping-rule
+.venv/bin/robot --outputdir results/story-4 story-4-edit-a-shared-mapping-rule
+.venv/bin/robot --outputdir results/request-size-limit request-size-limit
 ```
 
-Then open `results/report.html` (summary, and pass/fail per tag) or `results/log.html` (every step,
-with request details and screenshots of failures). `results/api.log`, `results/web.log` and
-`results/dotnet-build.log` hold the servers' output.
+Each folder is one suite with its own isolated API, so run them one at a time (or in sequence in
+one script); two at once would both want ports 7072 and 5174.
+
+Then open `results/<suite>/report.html` (summary, and pass/fail per tag) or `log.html` beside it (every step,
+with request details and screenshots of failures). The same folder holds `api.log`, `web.log` and
+`dotnet-build.log`, the servers' output.
 
 Useful options:
 
@@ -53,6 +57,7 @@ Useful options:
 | `--variable HEADLESS:False` | watch the browser tests run |
 | `--variable API_BUILD_DIR:../../src/Ncpdp.Converter.Api/bin/output` | reuse an existing API build instead of building |
 | `--variable API_PORT:7082 --variable WEB_PORT:5184` | other ports |
+| `--variable MAX_REQUEST_BYTES:4096` | the request-size limit for the suite's API (default: the API's 1 MiB) |
 
 The exit code is the number of failed tests, so a pipeline step fails when any test fails.
 
@@ -68,4 +73,7 @@ tests/robot/
     __init__.robot                       suite setup and teardown
     01_api.robot                         HTTP API tests
     02_ui.robot                          browser tests
+  request-size-limit/                    413 for bodies over MAX_REQUEST_BYTES; its API runs with
+    __init__.robot                       a 64 KiB limit, to show the setting takes effect
+    01_api.robot
 ```

@@ -19,6 +19,9 @@ ${STARTUP_TIMEOUT}      300
 # Leave empty to build the API into a temporary folder; or pass a folder that already holds a build,
 # e.g. --variable API_BUILD_DIR:src/Ncpdp.Converter.Api/bin/output
 ${API_BUILD_DIR}        ${EMPTY}
+# Request-size limit for the suite's API; empty means the API default (1048576 bytes). A suite can
+# set its own value in its __init__.robot Variables section.
+${MAX_REQUEST_BYTES}    ${EMPTY}
 
 
 *** Keywords ***
@@ -29,7 +32,7 @@ Start Test Environment
     Set Global Variable    ${ROOT}    ${root}
     ${build}=    Build Api If Needed    ${root}
     Start Process    func    start    --port    ${API_PORT}
-    ...    cwd=${build}    env:CONVERTER_ROOT=${root}    alias=api
+    ...    cwd=${build}    env:CONVERTER_ROOT=${root}    env:MAX_REQUEST_BYTES=${MAX_REQUEST_BYTES}    alias=api
     ...    stdout=${OUTPUT DIR}/api.log    stderr=STDOUT
     # --bypass-lock: Vite allows one dev server per project; this one is the suite's own copy.
     Start Process    npm    run    dev    --    --port    ${WEB_PORT}    --strictPort    --bypass-lock
@@ -38,6 +41,8 @@ Start Test Environment
     Wait Until Url Responds    ${API}/versions    ${STARTUP_TIMEOUT}
     Wait Until Url Responds    ${WEB}    ${STARTUP_TIMEOUT}
     Create Session    api    ${API}
+    ${limit}=    Evaluate    int($MAX_REQUEST_BYTES or 1048576)
+    Set Global Variable    ${LIMIT}    ${limit}
 
 Stop Test Environment
     Terminate All Processes    kill=True
