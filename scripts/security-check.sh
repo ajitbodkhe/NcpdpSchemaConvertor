@@ -31,9 +31,12 @@ run "npm audit" npm --prefix web audit --audit-level=high
 
 step "4/5 Insecure code patterns (Semgrep)"
 if need semgrep "brew install semgrep"; then
-  run "semgrep" semgrep scan --metrics=off --error --quiet \
-    --config p/csharp --config p/typescript --config p/react --config p/secrets \
-    --config .semgrep/rules.yml
+  semgrep_configs=(--config p/csharp --config p/typescript --config p/react --config p/secrets --config .semgrep/rules.yml)
+  # ERROR and WARNING findings fail the check.
+  run "semgrep" semgrep scan --metrics=off --error --quiet --severity ERROR --severity WARNING "${semgrep_configs[@]}"
+  # INFO findings are reminders to review, not failures.
+  echo "-- Semgrep notes (informational, do not fail the check):"
+  semgrep scan --metrics=off --quiet --severity INFO "${semgrep_configs[@]}" || true
 fi
 
 step "5/5 Committed secrets (Gitleaks)"

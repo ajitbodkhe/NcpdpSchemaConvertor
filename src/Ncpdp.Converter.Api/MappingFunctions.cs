@@ -6,7 +6,7 @@ using Ncpdp.Converter.Mapping;
 namespace Ncpdp.Converter.Api;
 
 /// <summary>GET /api/mappings, GET /api/mappings/{id}, PUT /api/mappings/{id} (REQ-18 to REQ-20, AD-11).</summary>
-public sealed class MappingFunctions(MappingStore store)
+public sealed class MappingFunctions(MappingStore store, RequestLimits limits)
 {
     /// <summary>
     /// GET /api/mappings lists the files; GET /api/mappings/{id} returns one. One function serves
@@ -36,8 +36,14 @@ public sealed class MappingFunctions(MappingStore store)
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "mappings/{*id}")] HttpRequest request,
         string? id)
     {
-        using var reader = new StreamReader(request.Body);
-        var json = await reader.ReadToEndAsync();
+        await using var body = await limits.ReadBodyAsync(request);
+        if (body is null)
+        {
+            return limits.TooLarge();
+        }
+
+        using var reader = new StreamReader(body);
+        var json = reader.ReadToEnd();
         var saved = store.Save(id, json);
         return saved.Status switch
         {

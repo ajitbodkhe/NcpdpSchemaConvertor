@@ -7,3 +7,6 @@ web/dist/
 _bmad/
 tests/robot/.venv/
 tests/robot/results/
+# Test code is never deployed; its file and regex use is not attacker-reachable.
+# (Gitleaks still scans tests for secrets.)
+tests/

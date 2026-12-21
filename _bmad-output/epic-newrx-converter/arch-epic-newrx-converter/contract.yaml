@@ -24,6 +24,7 @@ paths:
               schema: { $ref: '#/components/schemas/ConversionResult' }
         '400':
           description: xml missing or empty
+        '413': { $ref: '#/components/responses/TooLarge' }
   /detect:
     post:
       summary: Detect source version and transaction (REQ-17)
@@ -50,6 +51,7 @@ paths:
                   reasons:
                     type: array
                     items: { $ref: '#/components/schemas/Reason' }
+        '413': { $ref: '#/components/responses/TooLarge' }
   /versions:
     get:
       summary: Supported versions, from envelope.json
@@ -145,6 +147,7 @@ paths:
       responses:
         '204': { description: Saved; the next conversion uses it (REQ-21) }
         '404': { description: Id not in GET /mappings }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '422':
           description: Edit refused; the file keeps its last valid content
           content:
@@ -157,6 +160,18 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Reason' }
 components:
+  responses:
+    TooLarge:
+      description: >
+        Request body is larger than the MAX_REQUEST_BYTES setting (default 1048576 bytes, 1 MiB).
+        The body is not read.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
   schemas:
     ConvertRequest:
       type: object

@@ -3,6 +3,7 @@
   "Values": {
     "AzureWebJobsStorage": "",
     "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
-    "CONVERTER_ROOT": ""
+    "CONVERTER_ROOT": "",
+    "MAX_REQUEST_BYTES": "1048576"
   }
 }

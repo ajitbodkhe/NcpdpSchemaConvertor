@@ -40,6 +40,10 @@ The API finds the repository root by walking up to the first folder that holds `
 `CONVERTER_ROOT` in `local.settings.json` to point it somewhere else. No storage account is needed;
 `AzureWebJobsStorage` stays empty (the host logs a storage health warning, which is harmless).
 
+`MAX_REQUEST_BYTES` caps the request body for `POST /api/convert`, `POST /api/detect` and
+`PUT /api/mappings/{id}` (default `1048576`, 1 MiB). A larger body gets `413 { error }` without being
+read into memory. A value that is not a positive whole number stops the API at startup.
+
 | Route | Purpose |
 |---|---|
 | `POST /api/convert` `{ "xml": "...", "targetVersion": "2023011" }` | Convert. `targetVersion` is optional (defaults to the other version). Returns `200` for both `converted` and `cannotConvert`; `400` when `xml` is missing or empty. |

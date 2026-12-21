@@ -11,13 +11,18 @@ public sealed record ConvertRequest(string? Xml, string? TargetVersion);
 public sealed record DetectRequest(string? Xml);
 
 /// <summary>POST /api/convert and POST /api/detect (REQ-15, REQ-17, AD-10).</summary>
-public sealed class ConvertFunctions(IMessageConverter converter, ILogger<ConvertFunctions> logger)
+public sealed class ConvertFunctions(IMessageConverter converter, RequestLimits limits, ILogger<ConvertFunctions> logger)
 {
     [Function("Convert")]
     public async Task<IActionResult> Convert(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "convert")] HttpRequest request)
     {
-        var body = await ReadBody<ConvertRequest>(request);
+        var (tooLarge, body) = await ReadBody<ConvertRequest>(request);
+        if (tooLarge)
+        {
+            return limits.TooLarge();
+        }
+
         if (body is null || string.IsNullOrEmpty(body.Xml))
         {
             return BadRequest();
@@ -38,7 +43,12 @@ public sealed class ConvertFunctions(IMessageConverter converter, ILogger<Conver
     {
         // contract.yaml defines no 400 for /detect: a missing, empty or unparseable body is empty input,
         // which the converter reports as a MalformedXml reason.
-        var body = await ReadBody<DetectRequest>(request);
+        var (tooLarge, body) = await ReadBody<DetectRequest>(request);
+        if (tooLarge)
+        {
+            return limits.TooLarge();
+        }
+
         return Json(converter.Detect(body?.Xml ?? string.Empty));
     }
 
@@ -46,15 +56,22 @@ public sealed class ConvertFunctions(IMessageConverter converter, ILogger<Conver
 
     private static BadRequestObjectResult BadRequest() => new(new { error = "Request body must be JSON with a non-empty 'xml' string." });
 
-    private static async Task<T?> ReadBody<T>(HttpRequest request) where T : class
+    /// <summary>TooLarge when the body is over the limit (413); otherwise Body, null when it is not valid JSON.</summary>
+    private async Task<(bool TooLarge, T? Body)> ReadBody<T>(HttpRequest request) where T : class
     {
+        await using var stream = await limits.ReadBodyAsync(request);
+        if (stream is null)
+        {
+            return (true, null);
+        }
+
         try
         {
-            return await JsonSerializer.DeserializeAsync<T>(request.Body, ConverterJson.Options);
+            return (false, await JsonSerializer.DeserializeAsync<T>(stream, ConverterJson.Options));
         }
         catch (JsonException)
         {
-            return null;
+            return (false, null);
         }
     }
 }
