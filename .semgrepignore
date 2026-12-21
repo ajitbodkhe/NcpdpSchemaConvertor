@@ -1,0 +1,9 @@
+# Build output and dependencies
+bin/
+obj/
+node_modules/
+web/dist/
+# Third-party tooling and test output, not product code
+_bmad/
+tests/robot/.venv/
+tests/robot/results/

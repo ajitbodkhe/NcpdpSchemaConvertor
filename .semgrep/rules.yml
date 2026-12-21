@@ -1,0 +1,44 @@
+# Project-specific Semgrep rules, on top of the registry rule packs in scripts/security-check.sh.
+rules:
+  - id: regex-without-timeout
+    message: >-
+      Regex built without a match timeout. A crafted input can make a backtracking regex run for
+      a very long time (ReDoS). Pass a TimeSpan timeout, or use RegexOptions.NonBacktracking.
+    severity: WARNING
+    languages: [csharp]
+    patterns:
+      - pattern-either:
+          - pattern: new Regex($P)
+          - pattern: new Regex($P, $OPTS)
+          - pattern: Regex.IsMatch($I, $P)
+          - pattern: Regex.Match($I, $P)
+          - pattern: Regex.Matches($I, $P)
+          - pattern: Regex.Replace($I, $P, $R)
+      - pattern-not: new Regex($P, RegexOptions.NonBacktracking)
+
+  - id: xml-reader-dtd-enabled
+    message: >-
+      DTD processing is enabled. This allows XXE and "billion laughs" entity expansion (DoS).
+      Use DtdProcessing.Prohibit and XmlResolver = null.
+    severity: ERROR
+    languages: [csharp]
+    pattern: DtdProcessing = DtdProcessing.Parse
+
+  - id: unbounded-request-body-read
+    message: >-
+      Reads the whole request body into memory with no size limit. A huge body can exhaust memory
+      (DoS). Check request.ContentLength against a maximum first.
+    severity: WARNING
+    languages: [csharp]
+    patterns:
+      - pattern: (StreamReader $R).ReadToEndAsync()
+      - pattern-inside: |
+          $T $M(..., HttpRequest $REQ, ...) { ... }
+
+  - id: anonymous-http-function
+    message: >-
+      HTTP function allows anonymous callers. Fine for local development; make sure something in
+      front of it (function keys, Easy Auth, API Management) controls access when deployed.
+    severity: INFO
+    languages: [csharp]
+    pattern: AuthorizationLevel.Anonymous

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "audit": "npm audit --audit-level=high",
+    "prebuild": "npm run audit",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"

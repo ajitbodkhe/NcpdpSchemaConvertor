@@ -1,0 +1,15 @@
+# Gitleaks config: the built-in rules (API keys, tokens, connection strings, private keys...)
+# plus project rules. Run: gitleaks git --config .gitleaks.toml .
+[extend]
+useDefault = true
+
+[[rules]]
+id = "azure-storage-connection-string"
+description = "Azure Storage connection string with an account key"
+regex = '''(?i)AccountKey=[A-Za-z0-9+/=]{40,}'''
+keywords = ["accountkey"]
+
+[allowlist]
+description = "Azurite's published development key, and generated output"
+regexes = ['''Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==''']
+paths = ['''(^|/)(bin|obj|node_modules|dist)/''']

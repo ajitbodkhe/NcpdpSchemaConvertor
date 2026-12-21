@@ -1,0 +1,24 @@
+<Project>
+  <!--
+    Build-time security checks for every project in the solution.
+    Runs on every `dotnet restore` / `dotnet build`; no extra tools needed.
+  -->
+  <PropertyGroup>
+    <!-- Code analysis: run the .NET analyzers, with every Security rule (CA2xxx/CA3xxx/CA5xxx) on. -->
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
+
+    <!-- Vulnerable packages: check direct AND transitive NuGet packages against the GitHub advisory database. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <!-- NU1902 moderate, NU1903 high, NU1904 critical: fail the build. NU1901 (low) stays a warning. -->
+    <WarningsAsErrors>$(WarningsAsErrors);NU1902;NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Makes every Security-category finding a build error (see the file for details). -->
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)security.globalconfig" />
+  </ItemGroup>
+</Project>
