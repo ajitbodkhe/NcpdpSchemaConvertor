@@ -25,3 +25,7 @@ __pycache__/
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Robot Framework acceptance tests
+tests/robot/.venv/
+tests/robot/results/
